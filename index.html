@@ -111,7 +111,7 @@
   .send svg{width:18px;height:18px}
   .send:disabled{opacity:.35;cursor:default}
   .hint{text-align:center;font-size:11.5px;color:var(--sub);margin-top:8px}
-  .owner-idle{display:none;text-align:center;font-size:13px;color:var(--sub);padding:10px 0 4px}
+  .owner-idle{display:none;text-align:center;font-size:11.5px;color:var(--sub);margin-top:8px}
   .is-owner .owner-idle.show{display:block}
   .is-owner .bar.hide,.is-owner .name-row{display:none}
 
@@ -169,7 +169,6 @@
       <button id="ctxClose" aria-label="취소"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="name-row" id="nameRow"></div>
-    <div class="owner-idle" id="ownerIdle">답장할 말풍선을 왼쪽으로 밀거나 길게 눌러 주세요</div>
     <div class="bar" id="bar">
       <div class="field">
         <textarea id="input" rows="1" maxlength="1000" placeholder="iMessage"></textarea>
@@ -179,6 +178,7 @@
       </div>
     </div>
     <div class="hint" id="hint">내가 보낸 말풍선은 길게 눌러서 수정할 수 있어요</div>
+    <div class="owner-idle" id="ownerIdle">특정 메시지에 답장하려면 말풍선을 왼쪽으로 밀거나 길게 눌러 주세요</div>
   </div>
 </div>
 
@@ -255,6 +255,7 @@ async function makeFirebaseBackend() {
     },
     addGuest: (name, text, uid) => fs.addDoc(col, { kind: "guest", name, text, uid, createdAt: fs.serverTimestamp() }),
     addReply: (replyTo, text, uid) => fs.addDoc(col, { kind: "reply", replyTo, text, uid, createdAt: fs.serverTimestamp() }),
+    addOwner: (text, uid) => fs.addDoc(col, { kind: "owner", text, uid, createdAt: fs.serverTimestamp() }),
     update: (id, text) => fs.updateDoc(fs.doc(col, id), { text, editedAt: fs.serverTimestamp() }),
     async remove(id, childIds) {
       const b = fs.writeBatch(db);
@@ -290,6 +291,7 @@ function makeDemoBackend() {
     subscribe(cb) { subCb = cb; setTimeout(emit, 80); },
     async addGuest(name, text) { docs.push({ id: "n" + n++, kind: "guest", name, text, uid, createdAt: new Date() }); emit(); },
     async addReply(replyTo, text) { docs.push({ id: "n" + n++, kind: "reply", replyTo, text, uid: "o", createdAt: new Date() }); emit(); },
+    async addOwner(text) { docs.push({ id: "n" + n++, kind: "owner", text, uid: "o", createdAt: new Date() }); emit(); },
     async update(id, text) { const d = docs.find(x => x.id === id); d.text = text; d.editedAt = new Date(); emit(); },
     async remove(id, kids) { docs = docs.filter(x => x.id !== id && !kids.includes(x.id)); emit(); },
     async login() { owner = true; authCb(me()); toast("데모: 주인으로 로그인"); },
@@ -353,7 +355,7 @@ function render() {
       const [day, time] = fmtStamp(at); const s = el("div", "stamp"); s.append(el("b", null, day), " " + time); th.append(s);
     }
     prev = at;
-    th.append(d.kind === "reply" ? replyRow(d) : guestRow(d));
+    th.append(d.kind === "guest" ? guestRow(d) : replyRow(d));
   }
   if (atBottom || state.forceBottom) { th.scrollTop = th.scrollHeight; state.forceBottom = false; }
 }
@@ -383,13 +385,16 @@ function guestRow(d) {
 
 function replyRow(d) {
   const row = el("div", "row left"); row.dataset.id = d.id;
-  const orig = state.byId.get(d.replyTo);
-  const label = el("div", "reply-label"); label.innerHTML = svg(ICON.reply, 2.4);
-  label.append(orig ? `${orig.name || "익명"}에게 답장함` : "답장함");
-  const q = el("div", "quote" + (orig ? "" : " gone"), orig ? orig.text : "삭제된 메시지");
-  if (orig) q.onclick = () => jumpTo(orig.id);
+  if (d.kind === "reply") {
+    const orig = state.byId.get(d.replyTo);
+    const label = el("div", "reply-label"); label.innerHTML = svg(ICON.reply, 2.4);
+    label.append(orig ? `${orig.name || "익명"}에게 답장함` : "답장함");
+    const q = el("div", "quote" + (orig ? "" : " gone"), orig ? orig.text : "삭제된 메시지");
+    if (orig) q.onclick = () => jumpTo(orig.id);
+    row.append(label, q);
+  }
   const line = el("div", "line"); const b = bubble(d, "gray"); line.append(b);
-  row.append(label, q, line);
+  row.append(line);
   if (d.editedAt) row.append(el("div", "meta", "수정됨"));
   attachPress(b, d);
   return row;
@@ -467,7 +472,6 @@ function updateSend() {
   const text = input.value.trim();
   let ok = !!text && !!state.me;
   if (ok && !state.me.owner && !state.mode) ok = !!currentName();
-  if (ok && state.me.owner && !state.mode) ok = false;
   $("send").disabled = !ok;
 }
 input.addEventListener("input", () => { autosize(); updateSend(); });
@@ -491,7 +495,6 @@ $("ctxClose").onclick = endMode;
 function syncComposer() {
   const owner = !!state.me?.owner;
   $("app").classList.toggle("is-owner", owner);
-  $("bar").classList.toggle("hide", owner && !state.mode);
   $("ownerIdle").classList.toggle("show", owner && !state.mode);
   $("nameRow").style.display = owner || state.mode ? "none" : "";
   $("hint").style.display = owner ? "none" : "";
@@ -508,6 +511,8 @@ async function send() {
       await api.update(state.mode.id, text); toast("수정했어요");
     } else if (state.mode?.type === "reply") {
       await api.addReply(state.mode.id, text, state.me.uid); state.forceBottom = true;
+    } else if (state.me.owner) {
+      await api.addOwner(text, state.me.uid); state.forceBottom = true;
     } else {
       const name = currentName().slice(0, NAME_LEN);
       setName(name); renderNameRow();

@@ -31,6 +31,12 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/imessages/$(request.resource.data.replyTo))
           && validText(request.resource.data.text)
           && request.resource.data.createdAt == request.time )
+        ||
+        ( isOwner()
+          && request.resource.data.kind == 'owner'
+          && request.resource.data.keys().hasOnly(['kind','text','uid','createdAt'])
+          && validText(request.resource.data.text)
+          && request.resource.data.createdAt == request.time )
       );
 
       // 수정: 글 내용만 바꿀 수 있음 — 주인은 전부, 방문자는 본인이 쓴 메시지만
