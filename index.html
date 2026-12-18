@@ -110,7 +110,7 @@
   .ctx button svg{width:12px;height:12px}
 
   .name-row{display:flex;align-items:center;gap:8px;margin:0 4px 8px;font-size:13px;color:var(--sub)}
-  .name-row input{flex:1;font:inherit;font-size:15px;color:var(--text);border:0;border-radius:12px;padding:8px 12px;background:#F2F2F7;outline:none}
+  .name-row input{flex:1;min-width:0;font:inherit;font-size:15px;color:var(--text);border:0;border-radius:12px;padding:8px 12px;background:#F2F2F7;outline:none}
   .name-row .chip{display:inline-flex;gap:6px;align-items:center}
   .name-row .chip b{color:var(--text)}
   .name-row .chip button{color:var(--blue);font-size:13px}
@@ -141,6 +141,17 @@
   .menu-wrap.show{display:flex}
   .menu-wrap .bubble{pointer-events:none;box-shadow:0 6px 24px rgba(0,0,0,.12)}
   .menu-wrap .bubble::after{background:transparent}
+  .bubble.locked{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none}
+  .bubble.locked .fake{filter:blur(6px);opacity:.85}
+  .bubble.locked .lock-tag{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:600}
+  .bubble.locked .lock-tag svg{width:14px;height:14px}
+  .secret-toggle{margin-left:auto;display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:999px;background:#F2F2F7;
+    color:var(--sub);font-size:13px;cursor:pointer;flex:none;user-select:none;-webkit-user-select:none}
+  .secret-toggle input{position:absolute;opacity:0;width:0;height:0}
+  .secret-toggle .ic{display:grid;place-items:center}
+  .secret-toggle svg{width:14px;height:14px}
+  .secret-toggle.on{background:var(--blue);color:#fff}
+  .secret-on .field{box-shadow:0 2px 14px rgba(0,0,0,.08),inset 0 0 0 1.5px var(--blue)}
   .tapbar{display:flex;gap:2px;padding:6px 8px;border-radius:999px;background:rgba(255,255,255,.97);box-shadow:0 8px 30px rgba(0,0,0,.16)}
   .tapbar button{width:38px;height:38px;border-radius:50%;font-size:24px;line-height:1;display:grid;place-items:center;transition:transform .12s}
   .tapbar button:active{transform:scale(1.25)}
@@ -241,6 +252,7 @@
       <li>이름을 적고 메시지를 보내보세요</li>
       <li>내가 보낸 말풍선은 꾹 눌러 수정할 수 있어요<br><span class="note">(보낸 기기, 브라우저에서만 가능)</span></li>
       <li>말풍선을 꾹 눌러 리액션을 달아보세요</li>
+      <li>비밀 버튼을 켜면 결만 볼 수 있는 메시지가 돼요</li>
       <li>답장을 누르면 원래 메시지로 이동해요</li>
     </ul>
     <button class="ok" id="guideOk">확인</button>
@@ -299,6 +311,8 @@ async function makeFirebaseBackend() {
   const app = initializeApp(CONFIG.firebase);
   const auth = au.getAuth(app), db = fs.getFirestore(app);
   const col = fs.collection(db, CONFIG.collection);
+  const scol = fs.collection(db, CONFIG.collection + "_secret");
+  let unsubSecrets = null;
   const sha256 = async (t) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, "0")).join("");
   return {
     onAuth(cb) {
@@ -314,14 +328,34 @@ async function makeFirebaseBackend() {
         cb(snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })));
       }, (e) => { console.error(e); toast("메시지를 불러오지 못했어요"); });
     },
-    addGuest: (name, text, uid) => fs.addDoc(col, { kind: "guest", name, text, uid, createdAt: fs.serverTimestamp() }),
+    async addGuest(name, text, uid, secret) {
+      if (!secret) return fs.addDoc(col, { kind: "guest", name, text, uid, createdAt: fs.serverTimestamp() });
+      const ref = fs.doc(col), b = fs.writeBatch(db);
+      b.set(ref, { kind: "guest", name, secret: true, uid, createdAt: fs.serverTimestamp() });
+      b.set(fs.doc(scol, ref.id), { text, uid, createdAt: fs.serverTimestamp() });
+      await b.commit();
+    },
+    // 비밀 메시지 내용: 주인은 전부, 방문자는 자기가 쓴 것만 받아 옴
+    subscribeSecrets(me, cb) {
+      unsubSecrets?.(); unsubSecrets = null; cb(new Map());
+      if (!me) return;
+      const q = me.owner ? scol : fs.query(scol, fs.where("uid", "==", me.uid));
+      unsubSecrets = fs.onSnapshot(q, (snap) => cb(new Map(snap.docs.map(d => [d.id, d.data()]))), (e) => console.error(e));
+    },
     addReply: (replyTo, text, uid) => fs.addDoc(col, { kind: "reply", replyTo, text, uid, createdAt: fs.serverTimestamp() }),
     addOwner: (text, uid) => fs.addDoc(col, { kind: "owner", text, uid, createdAt: fs.serverTimestamp() }),
-    update: (id, text) => fs.updateDoc(fs.doc(col, id), { text, editedAt: fs.serverTimestamp() }),
+    async update(id, text, secret) {
+      if (!secret) return fs.updateDoc(fs.doc(col, id), { text, editedAt: fs.serverTimestamp() });
+      const b = fs.writeBatch(db);
+      b.update(fs.doc(scol, id), { text, editedAt: fs.serverTimestamp() });
+      b.update(fs.doc(col, id), { editedAt: fs.serverTimestamp() });
+      await b.commit();
+    },
     react: (id, emoji, uid) => fs.updateDoc(fs.doc(col, id), new fs.FieldPath("reactions", uid), emoji ? emoji : fs.deleteField()),
-    async remove(id, childIds) {
+    async remove(id, childIds, secret) {
       const b = fs.writeBatch(db);
       b.delete(fs.doc(col, id)); childIds.forEach(c => b.delete(fs.doc(col, c)));
+      if (secret) b.delete(fs.doc(scol, id));
       await b.commit();
     },
     async login() {
@@ -344,17 +378,27 @@ function makeDemoBackend() {
     { id: "a", kind: "guest", name: "민지", text: "올해 진짜 고생 많았어!! 내년엔 논문 꼭 끝내자 🔥", uid: "x", createdAt: t(300) },
     { id: "b", kind: "guest", name: "지훈", text: "🎄🎁", uid: "y", createdAt: t(240) },
     { id: "c", kind: "reply", replyTo: "a", text: "고마워 ㅠㅠ 너도 고생했어!", uid: "o", createdAt: t(200) },
-    { id: "d", kind: "guest", name: "수빈", text: "메리 크리스마스 🎅\n내년에도 잘 부탁해", uid: "z", createdAt: t(20), editedAt: t(10) }
+    { id: "d", kind: "guest", name: "수빈", text: "메리 크리스마스 🎅\n내년에도 잘 부탁해", uid: "z", createdAt: t(20), editedAt: t(10) },
+    { id: "e", kind: "guest", name: "익명의 누군가", secret: true, uid: "w", createdAt: t(5) }
   ];
+  const secrets = new Map([["e", { text: "사실 이건 너한테만 하는 말인데… 올해 진짜 고마웠어", uid: "w" }]]);
+  let secCb, secMe;
+  const emitSec = () => secCb && secCb(new Map([...secrets].filter(([, v]) => secMe?.owner || v.uid === secMe?.uid)));
   const emit = () => subCb && subCb([...docs].sort((a, b) => a.createdAt - b.createdAt));
   const me = () => ({ uid: owner ? "o" : uid, owner });
   return {
     onAuth(cb) { authCb = cb; setTimeout(() => cb(me()), 50); },
     subscribe(cb) { subCb = cb; setTimeout(emit, 80); },
-    async addGuest(name, text) { docs.push({ id: "n" + n++, kind: "guest", name, text, uid, createdAt: new Date() }); emit(); },
+    async addGuest(name, text, u, secret) {
+      const id = "n" + n++;
+      if (secret) { docs.push({ id, kind: "guest", name, secret: true, uid, createdAt: new Date() }); secrets.set(id, { text, uid }); emitSec(); }
+      else docs.push({ id, kind: "guest", name, text, uid, createdAt: new Date() });
+      emit();
+    },
+    subscribeSecrets(me, cb) { secCb = cb; secMe = me; emitSec(); },
     async addReply(replyTo, text) { docs.push({ id: "n" + n++, kind: "reply", replyTo, text, uid: "o", createdAt: new Date() }); emit(); },
     async addOwner(text) { docs.push({ id: "n" + n++, kind: "owner", text, uid: "o", createdAt: new Date() }); emit(); },
-    async update(id, text) { const d = docs.find(x => x.id === id); d.text = text; d.editedAt = new Date(); emit(); },
+    async update(id, text, secret) { const d = docs.find(x => x.id === id); if (secret) { secrets.get(id).text = text; emitSec(); } else d.text = text; d.editedAt = new Date(); emit(); },
     async react(id, emoji, u) { const d = docs.find(x => x.id === id); d.reactions = { ...(d.reactions || {}) }; if (emoji) d.reactions[u] = emoji; else delete d.reactions[u]; emit(); },
     async remove(id, kids) { docs = docs.filter(x => x.id !== id && !kids.includes(x.id)); emit(); },
     async login() { owner = true; authCb(me()); toast("데모: 주인으로 로그인"); },
@@ -365,7 +409,15 @@ function makeDemoBackend() {
 /* =====================================================
    화면
    ===================================================== */
-const state = { me: null, docs: [], byId: new Map(), mode: null /* {type:'reply'|'edit', id} */ };
+const state = { me: null, raw: [], secrets: new Map(), docs: [], byId: new Map(), mode: null /* {type:'reply'|'edit', id} */, secret: false };
+function applyDocs() {
+  state.docs = state.raw.map(d => {
+    if (!d.secret) return d;
+    const sx = state.secrets.get(d.id);
+    return sx ? { ...d, text: sx.text } : { ...d, text: "", locked: true };
+  });
+  state.byId = new Map(state.docs.map(d => [d.id, d]));
+}
 let api;
 
 document.title = CONFIG.title;
@@ -389,11 +441,18 @@ function renderNameRow(editing = false) {
     const b = el("button", null, "변경"); b.onclick = () => renderNameRow(true);
     chip.append(b); row.append(chip);
   }
+  // 비밀 메시지 체크
+  const sw = el("label", "secret-toggle" + (state.secret ? " on" : ""));
+  const cb = el("input"); cb.type = "checkbox"; cb.checked = state.secret;
+  cb.onchange = () => { state.secret = cb.checked; sw.classList.toggle("on", cb.checked); syncComposer(); if (cb.checked) toast(`${CONFIG.profileName}만 볼 수 있게 보내져요`); };
+  const ic = el("span", "ic"); ic.innerHTML = LOCK_SVG;
+  sw.append(cb, ic, el("span", null, "비밀"));
+  row.append(sw);
   updateSend();
 }
 const currentName = () => ($("nameInput")?.value ?? getName()).trim();
 
-function canEdit(d) { return state.me && (state.me.owner || (d.kind === "guest" && d.uid === state.me.uid)); }
+function canEdit(d) { return !d.locked && state.me && (state.me.owner || (d.kind === "guest" && d.uid === state.me.uid)); }
 
 function fmtStamp(d) {
   const now = new Date(), same = d.toDateString() === now.toDateString();
@@ -464,7 +523,16 @@ async function react(d, emoji) {
   catch (e) { console.error(e); toast("반응을 보내지 못했어요"); }
 }
 
+const LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 function bubble(d, color) {
+  if (d.locked) {
+    // 내용은 받아오지도 않으므로 가짜 글자를 흐리게 보여 줌
+    const b = el("div", "bubble " + color + " locked");
+    b.append(el("span", "fake", "이건 결만 볼 수 있는 비밀 메시지예요 쉿"));
+    const tag = el("span", "lock-tag"); tag.innerHTML = LOCK_SVG; tag.append("비밀 메시지");
+    b.append(tag);
+    return b;
+  }
   const b = el("div", "bubble " + color, d.text);
   if (isEmojiOnly(d.text)) b.classList.add("emoji");
   return b;
@@ -483,8 +551,9 @@ function guestRow(d, last = true) {
   row.append(line);
   const rx = reactsEl(d); if (rx) row.append(rx);
   const mine = state.me && d.uid === state.me.uid && !state.me.owner;
-  if (last) row.append(el("div", "meta", (d.name || "익명") + (mine ? " (나)" : "") + (d.editedAt ? " · 수정됨" : "")));
-  else if (d.editedAt) row.append(el("div", "meta", "수정됨"));
+  const sec = d.secret && !d.locked ? "비밀 · " : "";
+  if (last) row.append(el("div", "meta", sec + (d.name || "익명") + (mine ? " (나)" : "") + (d.editedAt ? " · 수정됨" : "")));
+  else if (d.editedAt || sec) row.append(el("div", "meta", sec + (d.editedAt ? "수정됨" : "").replace(/ · $/, "")));
   attachPress(b, d);
   return row;
 }
@@ -495,7 +564,7 @@ function replyRow(d) {
     const orig = state.byId.get(d.replyTo);
     const label = el("div", "reply-label"); label.innerHTML = svg(ICON.reply, 2.4);
     label.append(orig ? `${orig.name || "익명"}에게 답장함` : "답장함");
-    const q = el("div", "quote" + (orig ? "" : " gone"), orig ? orig.text : "삭제된 메시지");
+    const q = el("div", "quote" + (orig ? (orig.locked ? " gone" : "") : " gone"), orig ? (orig.locked ? "비밀 메시지" : orig.text) : "삭제된 메시지");
     if (orig) { const go = () => jumpTo(orig.id); q.onclick = go; label.onclick = go; label.style.cursor = "pointer"; }
     row.append(label, q);
   }
@@ -532,7 +601,7 @@ function openMenu(b, d) {
   window.getSelection()?.removeAllRanges();
   const items = [];
   if (state.me?.owner && d.kind === "guest") items.push(["답장", ICON.reply, () => startMode("reply", d.id)]);
-  items.push(["복사", ICON.copy, async () => { try { await navigator.clipboard.writeText(d.text); toast("복사했어요"); } catch { toast("복사하지 못했어요"); } }]);
+  if (!d.locked) items.push(["복사", ICON.copy, async () => { try { await navigator.clipboard.writeText(d.text); toast("복사했어요"); } catch { toast("복사하지 못했어요"); } }]);
   if (canEdit(d)) items.push(["수정", ICON.edit, () => startMode("edit", d.id)]);
   if (state.me?.owner) items.push(["삭제", ICON.trash, () => confirmDelete(d), "danger"]);
 
@@ -649,7 +718,9 @@ function syncComposer() {
   $("ownerIdle").classList.toggle("show", owner && !state.mode);
   $("nameRow").style.display = owner || state.mode ? "none" : "";
   $("hint").style.display = owner ? "none" : "";
-  input.placeholder = state.mode?.type === "reply" ? "답장 입력" : state.mode?.type === "edit" ? "수정할 내용" : "메시지 보내기...";
+  input.placeholder = state.mode?.type === "reply" ? "답장 입력" : state.mode?.type === "edit" ? "수정할 내용"
+    : (!owner && state.secret) ? `${CONFIG.profileName}에게만 보이는 비밀 메시지` : "메시지 보내기...";
+  $("app").classList.toggle("secret-on", !owner && !state.mode && state.secret);
 }
 
 let sending = false;
@@ -659,7 +730,7 @@ async function send() {
   sending = true; $("send").disabled = true;
   try {
     if (state.mode?.type === "edit") {
-      await api.update(state.mode.id, text); toast("수정했어요");
+      await api.update(state.mode.id, text, !!state.byId.get(state.mode.id)?.secret); toast("수정했어요");
     } else if (state.mode?.type === "reply") {
       await api.addReply(state.mode.id, text, state.me.uid); state.forceBottom = true;
     } else if (state.me.owner) {
@@ -668,7 +739,7 @@ async function send() {
       const name = currentName().slice(0, NAME_LEN);
       setName(name); renderNameRow();
       state.forceBottom = true;
-      await api.addGuest(name, text, state.me.uid);
+      await api.addGuest(name, text, state.me.uid, state.secret);
     }
     endMode();
   } catch (e) {
@@ -692,7 +763,7 @@ function confirmDelete(d) {
   const kids = d.kind === "guest" ? state.docs.filter(x => x.kind === "reply" && x.replyTo === d.id).map(x => x.id) : [];
   const msg = kids.length ? `이 메시지와 달린 답장 ${kids.length}개가 모두 삭제돼요. 되돌릴 수 없어요.` : "이 메시지를 삭제할까요? 되돌릴 수 없어요.";
   sheet(msg, [["삭제", async () => {
-    try { await api.remove(d.id, kids); if (state.mode?.id === d.id) endMode(); toast("삭제했어요"); }
+    try { await api.remove(d.id, kids, !!d.secret); if (state.mode?.id === d.id) endMode(); toast("삭제했어요"); }
     catch (e) { console.error(e); toast("삭제하지 못했어요"); }
   }, "danger"]]);
 }
@@ -720,10 +791,11 @@ renderNameRow(); syncComposer();
     $("loginBtn").classList.toggle("on", me.owner);
     $("loginBtn").setAttribute("aria-label", me.owner ? "로그아웃" : "주인 로그인");
     if (state.mode?.type === "reply" && !me.owner) endMode();
+    api.subscribeSecrets(me, (m) => { state.secrets = m; applyDocs(); render(); });
     syncComposer(); render(); updateSend();
   });
   api.subscribe((docs) => {
-    state.docs = docs; state.byId = new Map(docs.map(d => [d.id, d]));
+    state.raw = docs; applyDocs();
     if (state.mode && !state.byId.has(state.mode.id)) endMode();
     if (!state.rendered) { state.forceBottom = true; state.rendered = true; }
     render();

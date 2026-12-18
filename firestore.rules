@@ -9,6 +9,7 @@ service cloud.firestore {
         && request.auth.token.email == 'bbusingqueen@naver.com';
     }
     function validText(t) { return t is string && t.trim().size() > 0; }
+    function validName(n) { return n is string && n.trim().size() > 0 && n.size() <= 20; }
 
     match /imessages/{id} {
       allow read: if true;
@@ -24,6 +25,16 @@ service cloud.firestore {
           && request.resource.data.name.size() <= 20
           && validText(request.resource.data.text)
           && request.resource.data.createdAt == request.time )
+        ||
+        // 비밀 메시지: 공개 칸에는 이름만, 내용은 imessages_secret에 따로 저장
+        ( request.resource.data.kind == 'guest'
+          && request.resource.data.keys().hasOnly(['kind','name','secret','uid','createdAt'])
+          && request.resource.data.secret == true
+          && request.resource.data.uid == request.auth.uid
+          && validName(request.resource.data.name)
+          && request.resource.data.createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/imessages_secret/$(id))
+          && getAfter(/databases/$(database)/documents/imessages_secret/$(id)).data.uid == request.auth.uid )
         ||
         ( isOwner()
           && request.resource.data.kind == 'reply'
@@ -47,6 +58,12 @@ service cloud.firestore {
           && request.resource.data.editedAt == request.time
           && ( isOwner() || (resource.data.kind == 'guest' && resource.data.uid == request.auth.uid) ) )
         ||
+        // 비밀 메시지 수정 표시
+        ( resource.data.get('secret', false) == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['editedAt'])
+          && request.resource.data.editedAt == request.time
+          && ( isOwner() || resource.data.uid == request.auth.uid ) )
+        ||
         // 반응: 누구나, 자기 반응 하나만 달거나 지울 수 있음
         ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
           && request.resource.data.get('reactions', {}).diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid])
@@ -55,6 +72,23 @@ service cloud.firestore {
       );
 
       // 삭제: 주인만
+      allow delete: if isOwner();
+    }
+
+    // 비밀 메시지 내용: 주인과 쓴 사람만 볼 수 있음
+    match /imessages_secret/{id} {
+      allow read: if request.auth != null && (isOwner() || resource.data.uid == request.auth.uid);
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['text','uid','createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && validText(request.resource.data.text)
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/imessages/$(id)).data.get('secret', false) == true;
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text','editedAt'])
+        && validText(request.resource.data.text)
+        && request.resource.data.editedAt == request.time
+        && ( isOwner() || resource.data.uid == request.auth.uid );
       allow delete: if isOwner();
     }
   }
