@@ -55,10 +55,15 @@
   .bubble.gray{background:var(--gray);color:#000}
   .bubble.blue{background:var(--blue);color:#fff}
   .bubble.emoji{background:none!important;padding:0 2px;font-size:46px;line-height:1.15}
-  /* 왼쪽(주인) 말풍선 옆 작은 프로필 */
-  .mini{width:30px;height:30px;border-radius:50%;flex:none;align-self:flex-end;display:grid;place-items:center;font-size:17px;
-    background:linear-gradient(145deg,#FFB3B8,#F7838C)}
-  .row.left .reply-label,.row.left .quote,.row.left .meta{margin-left:38px}
+  /* 연달아 보낸 말풍선 (인스타그램처럼 붙은 쪽 모서리만 작게) */
+  .row.cont{margin-top:2px}
+  .row.right.g-first .bubble{border-bottom-right-radius:6px}
+  .row.right.g-mid .bubble{border-top-right-radius:6px;border-bottom-right-radius:6px}
+  .row.right.g-last .bubble{border-top-right-radius:6px}
+  .row.left.g-first .bubble{border-bottom-left-radius:6px}
+  .row.left.g-mid .bubble{border-top-left-radius:6px;border-bottom-left-radius:6px}
+  .row.left.g-last .bubble{border-top-left-radius:6px}
+  .row .bubble.emoji{border-radius:0}
 
   .meta{font-size:11.5px;color:var(--sub);margin-top:4px;padding:0 6px}
   .row.left .meta{padding-left:4px}
@@ -344,14 +349,29 @@ function render() {
   [...th.querySelectorAll(".row,.stamp,.empty")].forEach(n => n.remove());
   if (!state.docs.length) { th.append(el("div", "empty", "아직 메시지가 없어요. 첫 메시지를 남겨 주세요!")); return; }
 
-  let prev = null;
+  // 1) 시간 구분선과 묶음(같은 사람이 연달아 보낸 메시지) 계산
+  let prev = null, prevKey = null;
+  const items = [];
   for (const d of state.docs) {
     const at = toDate(d.createdAt);
-    if (!prev || at - prev > 60 * 60000 || at.toDateString() !== prev.toDateString()) {
-      const [day, time] = fmtStamp(at); const s = el("div", "stamp"); s.append(el("b", null, day), " " + time); th.append(s);
-    }
+    const stamp = !prev || at - prev > 60 * 60000 || at.toDateString() !== prev.toDateString();
     prev = at;
-    th.append(d.kind === "guest" ? guestRow(d) : replyRow(d));
+    const key = d.kind === "guest" ? `g:${d.uid}:${d.name}` : "o";
+    const cont = !stamp && key === prevKey && d.kind !== "reply";
+    prevKey = key;
+    items.push({ d, at, stamp, cont });
+  }
+  items.forEach((it, i) => {
+    const next = items[i + 1];
+    it.last = !(next && next.cont);
+    it.pos = it.cont ? (it.last ? "g-last" : "g-mid") : (it.last ? "g-single" : "g-first");
+  });
+  // 2) 그리기
+  for (const it of items) {
+    if (it.stamp) { const [day, time] = fmtStamp(it.at); const s = el("div", "stamp"); s.append(el("b", null, day), " " + time); th.append(s); }
+    const row = it.d.kind === "guest" ? guestRow(it.d, it.last) : replyRow(it.d);
+    row.classList.add(it.pos); if (it.cont) row.classList.add("cont");
+    th.append(row);
   }
   if (atBottom || state.forceBottom) { th.scrollTop = th.scrollHeight; state.forceBottom = false; }
 }
@@ -362,7 +382,7 @@ function bubble(d, color) {
   return b;
 }
 
-function guestRow(d) {
+function guestRow(d, last = true) {
   const row = el("div", "row right"); row.dataset.id = d.id;
   const line = el("div", "line");
   const b = bubble(d, "blue"); line.append(b);
@@ -374,7 +394,8 @@ function guestRow(d) {
   }
   row.append(line);
   const mine = state.me && d.uid === state.me.uid && !state.me.owner;
-  row.append(el("div", "meta", (d.name || "익명") + (mine ? " (나)" : "") + (d.editedAt ? " · 수정됨" : "")));
+  if (last) row.append(el("div", "meta", (d.name || "익명") + (mine ? " (나)" : "") + (d.editedAt ? " · 수정됨" : "")));
+  else if (d.editedAt) row.append(el("div", "meta", "수정됨"));
   attachPress(b, d);
   return row;
 }
@@ -390,7 +411,7 @@ function replyRow(d) {
     row.append(label, q);
   }
   const line = el("div", "line"); const b = bubble(d, "gray");
-  line.append(el("div", "mini", CONFIG.ownerAvatar), b);
+  line.append(b);
   row.append(line);
   if (d.editedAt) row.append(el("div", "meta", "수정됨"));
   attachPress(b, d);
