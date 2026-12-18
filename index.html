@@ -154,16 +154,13 @@
   .guide .card::-webkit-scrollbar{display:none}
   .guide.show .card{transform:none}
   .guide .grab{width:38px;height:5px;border-radius:3px;background:#D1D1D6;margin:0 auto 14px}
-  .guide h2{font-size:19px;margin:0 0 12px}
-  .guide h3{font-size:14px;color:var(--sub);margin:16px 0 6px;font-weight:600}
+  .guide h2{font-size:17px;font-weight:700;text-align:center;margin:2px 0 10px}
   .guide ul{list-style:none;margin:0;padding:0}
-  .guide li{padding:10px 0;border-bottom:.5px solid var(--line)}
+  .guide li{padding:13px 2px;border-bottom:.5px solid var(--line)}
   .guide li:last-child{border-bottom:0}
-  .guide li b{display:block;font-size:15px;margin-bottom:3px}
-  .guide li span{display:block;font-size:13.5px;color:#555;line-height:1.45}
-  .guide .owner-only{display:none}
-  .is-owner ~ .guide .owner-only{display:block}
-  .guide .ok{display:block;width:100%;margin-top:16px;padding:14px;border-radius:14px;background:var(--blue);color:#fff;font-size:16px;font-weight:600}
+  .guide li b{display:block;font-size:15px;font-weight:600;margin-bottom:4px}
+  .guide li span{display:block;font-size:13.5px;color:var(--sub);line-height:1.45}
+  .guide .ok{display:block;width:100%;margin-top:14px;padding:13px;border-radius:14px;background:#F2F2F7;color:var(--text);font-size:16px;font-weight:600}
   .menu{min-width:200px;border-radius:14px;overflow:hidden;background:rgba(250,250,250,.96);box-shadow:0 10px 40px rgba(0,0,0,.18)}
   .menu button{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 16px;font-size:16px;text-align:left}
   .menu button+button{border-top:.5px solid var(--line)}
@@ -232,20 +229,12 @@
     <div class="grab"></div>
     <h2>사용 가이드</h2>
     <ul>
-      <li><b>💬 메시지 남기기</b><span>이름(닉네임)을 적고 보내면 돼요. 몇 개든 남길 수 있어요.</span></li>
-      <li><b>✏️ 내 메시지 수정</b><span>내가 보낸 말풍선을 꾹 누르고 '수정'을 골라요. 보낸 기기·브라우저에서만 고칠 수 있어요.</span></li>
-      <li><b>💛 반응 보내기</b><span>말풍선을 꾹 누르면 이모지가 떠요. 같은 걸 다시 누르면 취소돼요.</span></li>
-      <li><b>🕒 보낸 시간 보기</b><span>화면을 왼쪽으로 당기면 말풍선마다 보낸 시각이 나와요.</span></li>
-      <li><b>↩️ 답장 원본 보기</b><span>답장 말풍선을 누르면 원래 메시지로 이동해요.</span></li>
+      <li><b>메시지 남기기</b><span>이름을 적고 보내면 돼요. 몇 개든 남길 수 있어요.</span></li>
+      <li><b>내 메시지 수정</b><span>내가 보낸 말풍선을 꾹 눌러 수정해요. 보낸 기기에서만 고칠 수 있어요.</span></li>
+      <li><b>반응 보내기</b><span>말풍선을 꾹 누르면 반응을 고를 수 있어요.</span></li>
+      <li><b>보낸 시간 보기</b><span>화면을 왼쪽으로 당겨 보세요.</span></li>
+      <li><b>답장 원본 보기</b><span>답장을 누르면 원래 메시지로 이동해요.</span></li>
     </ul>
-    <div class="owner-only">
-      <h3>주인 전용</h3>
-      <ul>
-        <li><b>🔒 로그인</b><span>오른쪽 위 자물쇠 버튼으로 로그인해요.</span></li>
-        <li><b>↪️ 답장</b><span>말풍선을 오른쪽으로 밀거나 꾹 눌러 '답장'을 골라요.</span></li>
-        <li><b>🗑️ 삭제</b><span>말풍선을 꾹 눌러 '삭제'를 골라요. 달린 답장도 같이 지워져요.</span></li>
-      </ul>
-    </div>
     <button class="ok" id="guideOk">확인</button>
   </div>
 </div>
