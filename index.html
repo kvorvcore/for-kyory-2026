@@ -42,6 +42,11 @@
 
   /* ---------- thread ---------- */
   #thread{flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:128px 14px 16px;display:flex;flex-direction:column;touch-action:pan-y}
+  #thread{scrollbar-width:none}
+  #thread::-webkit-scrollbar{display:none}
+  /* 스크롤할 때만 잠깐 보이는 연한 스크롤바 */
+  .sbar{position:absolute;right:3px;width:4px;border-radius:4px;background:rgba(0,0,0,.18);opacity:0;transition:opacity .35s;pointer-events:none;z-index:15}
+  .sbar.show{opacity:1;transition:opacity .1s}
   #inner{display:flex;flex-direction:column;flex:1;will-change:transform}
   #inner.back{transition:transform .25s ease}
   /* 왼쪽으로 당기면 보이는 보낸 시간 (인스타그램처럼) */
@@ -176,6 +181,7 @@
     </button>
   </header>
 
+  <div class="sbar" id="sbar"></div>
   <div id="thread"><div id="inner">
     <div class="intro" id="intro"></div>
     <div class="empty" id="empty">불러오는 중…</div>
@@ -559,6 +565,17 @@ function attachSwipe(row, d) {
   }, { passive: true });
   const end = () => { if (mode === "time") { inner.classList.add("back"); setX(0); } mode = null; };
   sc.addEventListener("touchend", end); sc.addEventListener("touchcancel", end);
+})();
+
+/* ---------- 스크롤할 때만 보이는 스크롤바 ---------- */
+(() => {
+  const sc = $("thread"), bar = $("sbar"); let t;
+  sc.addEventListener("scroll", () => {
+    const h = sc.clientHeight, H = sc.scrollHeight; if (H <= h + 2) return;
+    const th = Math.max(36, h * h / H), top = sc.offsetTop + (h - th) * (sc.scrollTop / (H - h));
+    bar.style.height = th + "px"; bar.style.top = top + "px";
+    bar.classList.add("show"); clearTimeout(t); t = setTimeout(() => bar.classList.remove("show"), 700);
+  }, { passive: true });
 })();
 
 /* ---------- 입력창 ---------- */
