@@ -38,7 +38,11 @@
   .name-pill small{color:var(--sub);font-weight:500;font-size:12px}
 
   /* ---------- thread ---------- */
-  #thread{flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:128px 14px 16px;display:flex;flex-direction:column}
+  #thread{flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:128px 14px 16px;display:flex;flex-direction:column;touch-action:pan-y}
+  #inner{display:flex;flex-direction:column;flex:1;will-change:transform}
+  #inner.back{transition:transform .25s ease}
+  /* 왼쪽으로 당기면 보이는 보낸 시간 (인스타그램처럼) */
+  .ts{position:absolute;right:-62px;width:52px;transform:translateY(-50%);font-size:11.5px;color:var(--sub);text-align:left;opacity:0;pointer-events:none}
   .intro{text-align:center;color:var(--sub);font-size:13px;line-height:1.5;white-space:pre-line;margin:4px 0 18px}
   .stamp{text-align:center;color:var(--sub);font-size:11.5px;margin:14px 0 8px}
   .stamp b{font-weight:600}
@@ -81,7 +85,7 @@
   .hover-reply{opacity:0;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:var(--sub);transition:opacity .15s}
   .hover-reply svg{width:17px;height:17px}
   @media (hover:hover){.row:hover .hover-reply{opacity:1}.hover-reply:hover{background:#f2f2f4}}
-  .swipe-ico{position:absolute;right:-30px;top:50%;transform:translateY(-50%);opacity:0;color:var(--sub)}
+  .swipe-ico{position:absolute;left:-30px;top:50%;transform:translateY(-50%);opacity:0;color:var(--sub)}
   .swipe-ico svg{width:20px;height:20px}
 
   .row.flash .bubble{animation:flash 1.1s ease}
@@ -159,10 +163,10 @@
     </button>
   </header>
 
-  <div id="thread">
+  <div id="thread"><div id="inner">
     <div class="intro" id="intro"></div>
     <div class="empty" id="empty">불러오는 중…</div>
-  </div>
+  </div></div>
 
   <div class="composer">
     <div class="ctx" id="ctx">
@@ -179,7 +183,7 @@
       </div>
     </div>
     <div class="hint" id="hint">내가 보낸 말풍선은 길게 눌러서 수정할 수 있어요</div>
-    <div class="owner-idle" id="ownerIdle">특정 메시지에 답장하려면 말풍선을 왼쪽으로 밀거나 길게 눌러 주세요</div>
+    <div class="owner-idle" id="ownerIdle">답장은 말풍선을 오른쪽으로 밀거나 길게 눌러 주세요 · 왼쪽으로 당기면 보낸 시간</div>
   </div>
 </div>
 
@@ -342,20 +346,22 @@ function fmtStamp(d) {
 }
 
 function render() {
-  const th = $("thread");
-  const atBottom = th.scrollHeight - th.scrollTop - th.clientHeight < 80;
+  const sc = $("thread"), th = $("inner");
+  const atBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;
   [...th.querySelectorAll(".row,.stamp,.empty")].forEach(n => n.remove());
   if (!state.docs.length) { th.append(el("div", "empty", "아직 메시지가 없어요. 첫 메시지를 남겨 주세요!")); return; }
 
   // 1) 시간 구분선과 묶음(같은 사람이 연달아 보낸 메시지) 계산
-  let prev = null, prevKey = null;
+  let prev = null, prevKey = null, prevMin = null;
   const items = [];
   for (const d of state.docs) {
     const at = toDate(d.createdAt);
     const stamp = !prev || at - prev > 60 * 60000 || at.toDateString() !== prev.toDateString();
     prev = at;
     const key = d.kind === "guest" ? `g:${d.uid}:${d.name}` : "o";
-    const cont = !stamp && key === prevKey && d.kind !== "reply";
+    const minute = Math.floor(at.getTime() / 60000);
+    const cont = !stamp && key === prevKey && minute === prevMin && d.kind !== "reply";
+    prevMin = minute;
     prevKey = key;
     items.push({ d, at, stamp, cont });
   }
@@ -369,9 +375,15 @@ function render() {
     if (it.stamp) { const [day, time] = fmtStamp(it.at); const s = el("div", "stamp"); s.append(el("b", null, day), " " + time); th.append(s); }
     const row = it.d.kind === "guest" ? guestRow(it.d, it.last) : replyRow(it.d);
     row.classList.add(it.pos); if (it.cont) row.classList.add("cont");
+    const hm = it.at.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    row.append(el("span", "ts", hm));
+    const bb = row.querySelector(".bubble"); if (bb) bb.title = it.at.toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
     th.append(row);
   }
-  if (atBottom || state.forceBottom) { th.scrollTop = th.scrollHeight; state.forceBottom = false; }
+  // 보낸 시간 라벨을 각 말풍선 높이에 맞춤
+  th.querySelectorAll(".row").forEach(r => { const b = r.querySelector(".bubble"), ts = r.querySelector(".ts");
+    if (b && ts) ts.style.top = (b.offsetTop + b.offsetHeight / 2) + "px"; });
+  if (atBottom || state.forceBottom) { sc.scrollTop = sc.scrollHeight; state.forceBottom = false; }
 }
 
 function bubble(d, color) {
@@ -469,9 +481,9 @@ function attachSwipe(row, d) {
   row.addEventListener("touchstart", (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; dx = 0; active = true; locked = false; row.style.transition = "none"; }, { passive: true });
   row.addEventListener("touchmove", (e) => {
     if (!active) return; const t = e.touches[0]; const mx = t.clientX - sx, my = t.clientY - sy;
-    if (!locked) { if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) { active = false; return; } if (Math.abs(mx) > 10) locked = true; }
+    if (!locked) { if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) { active = false; return; } if (mx < -10) { active = false; return; } if (mx > 10) locked = true; }
     if (!locked) return;
-    dx = Math.max(0, Math.min(80, -mx)); row.style.transform = `translateX(${-dx}px)`;
+    dx = Math.max(0, Math.min(80, mx)); row.style.transform = `translateX(${dx}px)`;
     const ico = row.querySelector(".swipe-ico"); ico.style.opacity = Math.min(1, dx / 60);
   }, { passive: true });
   row.addEventListener("touchend", () => {
@@ -480,6 +492,27 @@ function attachSwipe(row, d) {
     active = false;
   });
 }
+
+/* ---------- 화면을 왼쪽으로 당기면 보낸 시간 보기 ---------- */
+(() => {
+  const sc = $("thread"), inner = $("inner"), MAX = 66;
+  let sx, sy, dx = 0, mode = null;
+  const setX = (x) => { inner.style.transform = x ? `translateX(${-x}px)` : "";
+    const o = Math.min(1, x / 40); inner.querySelectorAll(".ts").forEach(t => t.style.opacity = o); };
+  sc.addEventListener("touchstart", (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; dx = 0; mode = null; inner.classList.remove("back"); }, { passive: true });
+  sc.addEventListener("touchmove", (e) => {
+    const t = e.touches[0], mx = t.clientX - sx, my = t.clientY - sy;
+    if (mode === null) {
+      if (Math.abs(my) > 8 && Math.abs(my) > Math.abs(mx)) mode = "none";
+      else if (mx < -8) mode = "time";
+      else if (mx > 8) mode = "none";
+    }
+    if (mode !== "time") return;
+    dx = Math.min(MAX, Math.max(0, -mx) * 0.8); setX(dx);
+  }, { passive: true });
+  const end = () => { if (mode === "time") { inner.classList.add("back"); setX(0); } mode = null; };
+  sc.addEventListener("touchend", end); sc.addEventListener("touchcancel", end);
+})();
 
 /* ---------- 입력창 ---------- */
 const input = $("input");
