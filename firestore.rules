@@ -51,7 +51,7 @@ service cloud.firestore {
         ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
           && request.resource.data.get('reactions', {}).diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid])
           && ( !(request.auth.uid in request.resource.data.get('reactions', {}))
-               || request.resource.data.reactions[request.auth.uid] in ['❤️','😂','😮','😢','😡','👍'] ) )
+               || request.resource.data.reactions[request.auth.uid] in ['💛','👍','🫰','👎','🖕','💢','💩','🧑‍🩰'] ) )
       );
 
       // 삭제: 주인만

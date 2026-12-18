@@ -137,7 +137,7 @@
   .menu-wrap .bubble{pointer-events:none;box-shadow:0 6px 24px rgba(0,0,0,.12)}
   .menu-wrap .bubble::after{background:transparent}
   .tapbar{display:flex;gap:2px;padding:6px 8px;border-radius:999px;background:rgba(255,255,255,.97);box-shadow:0 8px 30px rgba(0,0,0,.16)}
-  .tapbar button{width:42px;height:42px;border-radius:50%;font-size:26px;line-height:1;display:grid;place-items:center;transition:transform .12s}
+  .tapbar button{width:38px;height:38px;border-radius:50%;font-size:24px;line-height:1;display:grid;place-items:center;transition:transform .12s}
   .tapbar button:active{transform:scale(1.25)}
   .tapbar button.on{background:#ECECEF}
   .reacts{display:inline-flex;align-items:center;gap:3px;margin-top:-7px;padding:2px 7px;border-radius:999px;background:#fff;
@@ -407,7 +407,7 @@ function render() {
   if (atBottom || state.forceBottom) { sc.scrollTop = sc.scrollHeight; state.forceBottom = false; }
 }
 
-const REACTIONS = ["❤️", "😂", "😮", "😢", "😡", "👍"];
+const REACTIONS = ["💛", "👍", "🫰", "👎", "🖕", "💢", "💩", "🧑‍🩰"];
 function reactsEl(d) {
   const all = Object.values(d.reactions || {}).filter(e => REACTIONS.includes(e));
   if (!all.length) return null;
