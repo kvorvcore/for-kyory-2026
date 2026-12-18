@@ -146,6 +146,24 @@
   .row.left .reacts{margin-left:10px}
   .reacts .n{font-size:12px;color:var(--sub)}
   .reacts.mine{background:#F3F3F5}
+  .guide{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.32);
+    opacity:0;pointer-events:none;transition:opacity .2s}
+  .guide.show{opacity:1;pointer-events:auto}
+  .guide .card{width:100%;max-width:480px;max-height:86dvh;overflow-y:auto;scrollbar-width:none;background:#fff;border-radius:22px 22px 0 0;
+    padding:10px 22px calc(env(safe-area-inset-bottom) + 16px);transform:translateY(24px);transition:transform .25s ease}
+  .guide .card::-webkit-scrollbar{display:none}
+  .guide.show .card{transform:none}
+  .guide .grab{width:38px;height:5px;border-radius:3px;background:#D1D1D6;margin:0 auto 14px}
+  .guide h2{font-size:19px;margin:0 0 12px}
+  .guide h3{font-size:14px;color:var(--sub);margin:16px 0 6px;font-weight:600}
+  .guide ul{list-style:none;margin:0;padding:0}
+  .guide li{padding:10px 0;border-bottom:.5px solid var(--line)}
+  .guide li:last-child{border-bottom:0}
+  .guide li b{display:block;font-size:15px;margin-bottom:3px}
+  .guide li span{display:block;font-size:13.5px;color:#555;line-height:1.45}
+  .guide .owner-only{display:none}
+  .is-owner ~ .guide .owner-only{display:block}
+  .guide .ok{display:block;width:100%;margin-top:16px;padding:14px;border-radius:14px;background:var(--blue);color:#fff;font-size:16px;font-weight:600}
   .menu{min-width:200px;border-radius:14px;overflow:hidden;background:rgba(250,250,250,.96);box-shadow:0 10px 40px rgba(0,0,0,.18)}
   .menu button{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 16px;font-size:16px;text-align:left}
   .menu button+button{border-top:.5px solid var(--line)}
@@ -169,8 +187,8 @@
 <body>
 <div class="app" id="app">
   <header>
-    <button class="circle-btn" id="topBtn" aria-label="맨 위로">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    <button class="circle-btn" id="guideBtn" aria-label="사용 가이드">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 9a2.9 2.9 0 1 1 4.1 2.6c-.8.4-1.3 1.1-1.3 2v.6"/><circle cx="12" cy="17.6" r=".6" fill="currentColor"/></svg>
     </button>
     <div class="who">
       <div class="avatar" id="avatar"><svg viewBox="0 0 60 60" width="60" height="60" aria-hidden="true"><circle cx="30" cy="30" r="30" fill="#DBDBDB"/><circle cx="30" cy="23" r="10.5" fill="#fff"/><path d="M10.5 51.5C13 42 20.8 36.5 30 36.5S47 42 49.5 51.5A29.9 29.9 0 0 1 30 60a29.9 29.9 0 0 1-19.5-8.5z" fill="#fff"/></svg></div>
@@ -209,6 +227,28 @@
 <div class="scrim" id="scrim"></div>
 <div class="menu-wrap" id="menuWrap"></div>
 <div class="toast" id="toast"></div>
+<div class="guide" id="guide">
+  <div class="card" role="dialog" aria-label="사용 가이드">
+    <div class="grab"></div>
+    <h2>사용 가이드</h2>
+    <ul>
+      <li><b>💬 메시지 남기기</b><span>이름(닉네임)을 적고 보내면 돼요. 몇 개든 남길 수 있어요.</span></li>
+      <li><b>✏️ 내 메시지 수정</b><span>내가 보낸 말풍선을 꾹 누르고 '수정'을 골라요. 보낸 기기·브라우저에서만 고칠 수 있어요.</span></li>
+      <li><b>💛 반응 보내기</b><span>말풍선을 꾹 누르면 이모지가 떠요. 같은 걸 다시 누르면 취소돼요.</span></li>
+      <li><b>🕒 보낸 시간 보기</b><span>화면을 왼쪽으로 당기면 말풍선마다 보낸 시각이 나와요.</span></li>
+      <li><b>↩️ 답장 원본 보기</b><span>답장 말풍선을 누르면 원래 메시지로 이동해요.</span></li>
+    </ul>
+    <div class="owner-only">
+      <h3>주인 전용</h3>
+      <ul>
+        <li><b>🔒 로그인</b><span>오른쪽 위 자물쇠 버튼으로 로그인해요.</span></li>
+        <li><b>↪️ 답장</b><span>말풍선을 오른쪽으로 밀거나 꾹 눌러 '답장'을 골라요.</span></li>
+        <li><b>🗑️ 삭제</b><span>말풍선을 꾹 눌러 '삭제'를 골라요. 달린 답장도 같이 지워져요.</span></li>
+      </ul>
+    </div>
+    <button class="ok" id="guideOk">확인</button>
+  </div>
+</div>
 <div class="sheet" id="sheet"><div class="box" id="sheetBox"></div></div>
 
 <script type="module">
@@ -660,7 +700,12 @@ function confirmDelete(d) {
 }
 
 /* ---------- 상단 버튼 ---------- */
-$("topBtn").onclick = () => $("thread").scrollTo({ top: 0, behavior: "smooth" });
+const openGuide = () => $("guide").classList.add("show");
+const closeGuide = () => $("guide").classList.remove("show");
+$("guideBtn").onclick = openGuide;
+$("guideOk").onclick = closeGuide;
+$("guide").addEventListener("click", (e) => { if (e.target.id === "guide") closeGuide(); });
+addEventListener("keydown", (e) => { if (e.key === "Escape") closeGuide(); });
 $("loginBtn").onclick = () => {
   if (state.me?.owner) sheet(`${CONFIG.ownerName} 계정에서 로그아웃할까요?`, [["로그아웃", () => api.logout(), "danger"]]);
   else sheet(`${CONFIG.ownerName}만 로그인할 수 있어요 (답장·삭제용)`, [["Google로 로그인", () => api.login()]]);
