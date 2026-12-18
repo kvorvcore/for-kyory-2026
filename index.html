@@ -195,7 +195,7 @@
     <div class="circle-btn spacer" aria-hidden="true"></div>
     <div class="who">
       <div class="avatar" id="avatar"><svg viewBox="0 0 60 60" width="60" height="60" aria-hidden="true"><circle cx="30" cy="30" r="30" fill="#DBDBDB"/><circle cx="30" cy="23" r="10.5" fill="#fff"/><path d="M10.5 51.5C13 42 20.8 36.5 30 36.5S47 42 49.5 51.5A29.9 29.9 0 0 1 30 60a29.9 29.9 0 0 1-19.5-8.5z" fill="#fff"/></svg></div>
-      <div class="name-pill"><span id="ownerName">한결</span><small>›</small></div>
+      <div class="name-pill"><span id="ownerName">결</span><small>›</small></div>
     </div>
     <button class="circle-btn" id="loginBtn" aria-label="주인 로그인">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
@@ -253,7 +253,8 @@
    설정 — 여기만 바꾸면 돼요
    ===================================================== */
 const CONFIG = {
-  ownerName: "한결",          // 상단에 보일 내 이름
+  ownerName: "한결",
+  profileName: "결",         // 맨 위 프로필 아래 이름          // 상단에 보일 내 이름
   title: "2026 한결이에게 한 마디", // 브라우저 탭 이름
   // 답장할 Google 계정 이메일의 SHA-256 값 (이메일 원문이 공개되지 않도록)
   ownerEmailHash: "c1e39f37567e9189162d8c46c8583220707bcdf179efd632f825d983dbef543f",
@@ -368,7 +369,7 @@ const state = { me: null, docs: [], byId: new Map(), mode: null /* {type:'reply'
 let api;
 
 document.title = CONFIG.title;
-$("ownerName").textContent = CONFIG.ownerName;
+$("ownerName").textContent = CONFIG.profileName;
 $("intro").textContent = `${CONFIG.ownerName}에게 연말 메시지를 남겨 주세요 ✨\n`;
 $("intro").innerHTML += `<span style="font-size:12px">이름과 함께 남기면 말풍선 아래에 표시돼요</span>`;
 
