@@ -40,11 +40,19 @@ service cloud.firestore {
       );
 
       // 수정: 글 내용만 바꿀 수 있음 — 주인은 전부, 방문자는 본인이 쓴 메시지만
-      allow update: if request.auth != null
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text','editedAt'])
-        && validText(request.resource.data.text)
-        && request.resource.data.editedAt == request.time
-        && ( isOwner() || (resource.data.kind == 'guest' && resource.data.uid == request.auth.uid) );
+      allow update: if request.auth != null && (
+        // 글 수정: 주인은 전부, 방문자는 본인이 쓴 메시지만
+        ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text','editedAt'])
+          && validText(request.resource.data.text)
+          && request.resource.data.editedAt == request.time
+          && ( isOwner() || (resource.data.kind == 'guest' && resource.data.uid == request.auth.uid) ) )
+        ||
+        // 반응: 누구나, 자기 반응 하나만 달거나 지울 수 있음
+        ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+          && request.resource.data.get('reactions', {}).diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid])
+          && ( !(request.auth.uid in request.resource.data.get('reactions', {}))
+               || request.resource.data.reactions[request.auth.uid] in ['❤️','😂','😮','😢','😡','👍'] ) )
+      );
 
       // 삭제: 주인만
       allow delete: if isOwner();
