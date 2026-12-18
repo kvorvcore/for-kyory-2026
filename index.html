@@ -176,7 +176,7 @@
     <div class="name-row" id="nameRow"></div>
     <div class="bar" id="bar">
       <div class="field">
-        <textarea id="input" rows="1" maxlength="1000" placeholder="메시지 보내기..."></textarea>
+        <textarea id="input" rows="1" placeholder="메시지 보내기..."></textarea>
         <button class="send" id="send" disabled aria-label="보내기">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
         </button>
@@ -211,7 +211,7 @@ const CONFIG = {
     appId: "1:571786514165:web:02fd8191256f819641ffbc"
   }
 };
-const MAX_LEN = 1000, NAME_LEN = 20;
+const NAME_LEN = 20;
 
 /* ---------- 작은 도우미 ---------- */
 const $ = (id) => document.getElementById(id);
@@ -557,7 +557,7 @@ function syncComposer() {
 let sending = false;
 async function send() {
   if ($("send").disabled || sending) return;
-  const text = input.value.trim().slice(0, MAX_LEN);
+  const text = input.value.trim();
   sending = true; $("send").disabled = true;
   try {
     if (state.mode?.type === "edit") {

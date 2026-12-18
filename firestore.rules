@@ -8,7 +8,7 @@ service cloud.firestore {
         && request.auth.token.firebase.sign_in_provider == 'google.com'
         && request.auth.token.email == 'bbusingqueen@naver.com';
     }
-    function validText(t) { return t is string && t.trim().size() > 0 && t.size() <= 1000; }
+    function validText(t) { return t is string && t.trim().size() > 0; }
 
     match /imessages/{id} {
       allow read: if true;
