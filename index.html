@@ -16,7 +16,7 @@
     --red:#FF3B30;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%;background:#F2F2F7;color:var(--text);
+  html,body{margin:0;height:100%;overflow:hidden;background:#F2F2F7;color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Apple SD Gothic Neo",Pretendard,sans-serif}
   button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
   .app{position:relative;max-width:480px;margin:0 auto;height:100vh;height:100dvh;background:var(--bg);
@@ -38,7 +38,7 @@
   .name-pill small{color:var(--sub);font-weight:500;font-size:12px}
 
   /* ---------- thread ---------- */
-  #thread{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:128px 14px 16px;display:flex;flex-direction:column}
+  #thread{flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:128px 14px 16px;display:flex;flex-direction:column}
   .intro{text-align:center;color:var(--sub);font-size:13px;line-height:1.5;white-space:pre-line;margin:4px 0 18px}
   .stamp{text-align:center;color:var(--sub);font-size:11.5px;margin:14px 0 8px}
   .stamp b{font-weight:600}
