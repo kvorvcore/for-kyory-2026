@@ -1,0 +1,47 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 답장·삭제를 할 수 있는 나(주인)의 Google 계정
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email == 'bbusingqueen@naver.com';
+    }
+    function validText(t) { return t is string && t.trim().size() > 0 && t.size() <= 1000; }
+
+    match /imessages/{id} {
+      allow read: if true;
+
+      // 방문자 메시지: 익명 접속한 누구나, 이름 + 글만 (사진 등 다른 필드 불가)
+      // 내 답장: 주인만
+      allow create: if request.auth != null && (
+        ( request.resource.data.kind == 'guest'
+          && request.resource.data.keys().hasOnly(['kind','name','text','uid','createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string
+          && request.resource.data.name.trim().size() > 0
+          && request.resource.data.name.size() <= 20
+          && validText(request.resource.data.text)
+          && request.resource.data.createdAt == request.time )
+        ||
+        ( isOwner()
+          && request.resource.data.kind == 'reply'
+          && request.resource.data.keys().hasOnly(['kind','replyTo','text','uid','createdAt'])
+          && exists(/databases/$(database)/documents/imessages/$(request.resource.data.replyTo))
+          && validText(request.resource.data.text)
+          && request.resource.data.createdAt == request.time )
+      );
+
+      // 수정: 글 내용만 바꿀 수 있음 — 주인은 전부, 방문자는 본인이 쓴 메시지만
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text','editedAt'])
+        && validText(request.resource.data.text)
+        && request.resource.data.editedAt == request.time
+        && ( isOwner() || (resource.data.kind == 'guest' && resource.data.uid == request.auth.uid) );
+
+      // 삭제: 주인만
+      allow delete: if isOwner();
+    }
+  }
+}
