@@ -28,8 +28,9 @@ service cloud.firestore {
         ||
         // 비밀 메시지: 공개 칸에는 이름만, 내용은 imessages_secret에 따로 저장
         ( request.resource.data.kind == 'guest'
-          && request.resource.data.keys().hasOnly(['kind','name','secret','uid','createdAt'])
+          && request.resource.data.keys().hasOnly(['kind','name','secret','len','uid','createdAt'])
           && request.resource.data.secret == true
+          && (!('len' in request.resource.data) || (request.resource.data.len is int && request.resource.data.len > 0))
           && request.resource.data.uid == request.auth.uid
           && validName(request.resource.data.name)
           && request.resource.data.createdAt == request.time
@@ -60,8 +61,9 @@ service cloud.firestore {
         ||
         // 비밀 메시지 수정 표시
         ( resource.data.get('secret', false) == true
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['editedAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['editedAt','len'])
           && request.resource.data.editedAt == request.time
+          && (!('len' in request.resource.data) || (request.resource.data.len is int && request.resource.data.len > 0))
           && ( isOwner() || resource.data.uid == request.auth.uid ) )
         ||
         // 반응: 누구나, 자기 반응 하나만 달거나 지울 수 있음

@@ -336,7 +336,7 @@ async function makeFirebaseBackend() {
     async addGuest(name, text, uid, secret) {
       if (!secret) return fs.addDoc(col, { kind: "guest", name, text, uid, createdAt: fs.serverTimestamp() });
       const ref = fs.doc(col), b = fs.writeBatch(db);
-      b.set(ref, { kind: "guest", name, secret: true, uid, createdAt: fs.serverTimestamp() });
+      b.set(ref, { kind: "guest", name, secret: true, len: [...text].length, uid, createdAt: fs.serverTimestamp() });
       b.set(fs.doc(scol, ref.id), { text, uid, createdAt: fs.serverTimestamp() });
       await b.commit();
     },
@@ -353,7 +353,7 @@ async function makeFirebaseBackend() {
       if (!secret) return fs.updateDoc(fs.doc(col, id), { text, editedAt: fs.serverTimestamp() });
       const b = fs.writeBatch(db);
       b.update(fs.doc(scol, id), { text, editedAt: fs.serverTimestamp() });
-      b.update(fs.doc(col, id), { editedAt: fs.serverTimestamp() });
+      b.update(fs.doc(col, id), { editedAt: fs.serverTimestamp(), len: [...text].length });
       await b.commit();
     },
     react: (id, emoji, uid) => fs.updateDoc(fs.doc(col, id), new fs.FieldPath("reactions", uid), emoji ? emoji : fs.deleteField()),
@@ -384,9 +384,10 @@ function makeDemoBackend() {
     { id: "b", kind: "guest", name: "지훈", text: "🎄🎁", uid: "y", createdAt: t(240) },
     { id: "c", kind: "reply", replyTo: "a", text: "고마워 ㅠㅠ 너도 고생했어!", uid: "o", createdAt: t(200) },
     { id: "d", kind: "guest", name: "수빈", text: "메리 크리스마스 🎅\n내년에도 잘 부탁해", uid: "z", createdAt: t(20), editedAt: t(10) },
-    { id: "e", kind: "guest", name: "익명의 누군가", secret: true, uid: "w", createdAt: t(5) }
+    { id: "e", kind: "guest", name: "익명의 누군가", secret: true, len: 26, uid: "w", createdAt: t(5) },
+    { id: "f", kind: "guest", name: "짧은비밀", secret: true, len: 3, uid: "v", createdAt: t(4) }
   ];
-  const secrets = new Map([["e", { text: "사실 이건 너한테만 하는 말인데… 올해 진짜 고마웠어", uid: "w" }]]);
+  const secrets = new Map([["e", { text: "사실 이건 너한테만 하는 말인데… 올해 진짜 고마웠어", uid: "w" }], ["f", { text: "사랑해", uid: "v" }]]);
   let secCb, secMe;
   const emitSec = () => secCb && secCb(new Map([...secrets].filter(([, v]) => secMe?.owner || v.uid === secMe?.uid)));
   const emit = () => subCb && subCb([...docs].sort((a, b) => a.createdAt - b.createdAt));
@@ -396,14 +397,14 @@ function makeDemoBackend() {
     subscribe(cb) { subCb = cb; setTimeout(emit, 80); },
     async addGuest(name, text, u, secret) {
       const id = "n" + n++;
-      if (secret) { docs.push({ id, kind: "guest", name, secret: true, uid, createdAt: new Date() }); secrets.set(id, { text, uid }); emitSec(); }
+      if (secret) { docs.push({ id, kind: "guest", name, secret: true, len: [...text].length, uid, createdAt: new Date() }); secrets.set(id, { text, uid }); emitSec(); }
       else docs.push({ id, kind: "guest", name, text, uid, createdAt: new Date() });
       emit();
     },
     subscribeSecrets(me, cb) { secCb = cb; secMe = me; emitSec(); },
     async addReply(replyTo, text) { docs.push({ id: "n" + n++, kind: "reply", replyTo, text, uid: "o", createdAt: new Date() }); emit(); },
     async addOwner(text) { docs.push({ id: "n" + n++, kind: "owner", text, uid: "o", createdAt: new Date() }); emit(); },
-    async update(id, text, secret) { const d = docs.find(x => x.id === id); if (secret) { secrets.get(id).text = text; emitSec(); } else d.text = text; d.editedAt = new Date(); emit(); },
+    async update(id, text, secret) { const d = docs.find(x => x.id === id); if (secret) { secrets.get(id).text = text; d.len = [...text].length; emitSec(); } else d.text = text; d.editedAt = new Date(); emit(); },
     async react(id, emoji, u) { const d = docs.find(x => x.id === id); d.reactions = { ...(d.reactions || {}) }; if (emoji) d.reactions[u] = emoji; else delete d.reactions[u]; emit(); },
     async remove(id, kids) { docs = docs.filter(x => x.id !== id && !kids.includes(x.id)); emit(); },
     async login() { owner = true; authCb(me()); toast("데모: 주인으로 로그인"); },
@@ -529,12 +530,20 @@ async function react(d, emoji) {
 }
 
 const LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+// 실제 글자 수만큼 의미 없는 글자로 채워 말풍선 크기를 맞춤 (내용은 알 수 없음)
+function fakeText(n) {
+  if (!n) return "이건 결만 볼 수 있는 비밀 메시지예요 쉿";
+  const src = "가나다라 마바사 아자차카 타파하 거너더러 머버서 어저처커 ";
+  let out = ""; while (out.length < n) out += src;
+  return out.slice(0, n);
+}
 function bubble(d, color) {
   if (d.locked) {
     // 내용은 받아오지도 않으므로 가짜 글자를 흐리게 보여 줌
     const b = el("div", "bubble " + color + " locked");
-    b.append(el("span", "fake", "이건 결만 볼 수 있는 비밀 메시지예요 쉿"));
-    const tag = el("span", "lock-tag"); tag.innerHTML = LOCK_SVG; tag.append("비밀 메시지");
+    b.append(el("span", "fake", fakeText(d.len)));
+    const tag = el("span", "lock-tag"); tag.innerHTML = LOCK_SVG;
+    if (!d.len || d.len >= 8) tag.append("비밀 메시지");
     b.append(tag);
     return b;
   }
