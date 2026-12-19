@@ -497,7 +497,7 @@ function render() {
   // 2) 그리기
   for (const it of items) {
     if (it.stamp) { const [day, time] = fmtStamp(it.at); const s = el("div", "stamp"); s.append(el("b", null, day), " " + time); th.append(s); }
-    const row = it.d.kind === "guest" ? guestRow(it.d, it.last) : replyRow(it.d);
+    const row = it.d.kind === "guest" ? guestRow(it.d, it.last) : replyRow(it.d, it.last);
     row.classList.add(it.pos); if (it.cont) row.classList.add("cont");
     const hm = it.at.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
     row.append(el("span", "ts", hm));
@@ -576,7 +576,7 @@ function guestRow(d, last = true) {
   return row;
 }
 
-function replyRow(d) {
+function replyRow(d, last = true) {
   const row = el("div", "row left"); row.dataset.id = d.id;
   if (d.kind === "reply") {
     const orig = state.byId.get(d.replyTo);
@@ -594,7 +594,8 @@ function replyRow(d) {
   line.append(b);
   row.append(line);
   const rx = reactsEl(d); if (rx) row.append(rx);
-  if (d.editedAt) row.append(el("div", "meta", "수정됨"));
+  if (last) row.append(el("div", "meta", CONFIG.profileName + (d.editedAt ? " · 수정됨" : "")));
+  else if (d.editedAt) row.append(el("div", "meta", "수정됨"));
   attachPress(b, d);
   return row;
 }
