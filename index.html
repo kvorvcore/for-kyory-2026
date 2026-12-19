@@ -778,8 +778,8 @@ function closeSheet() { $("sheet").classList.remove("show"); }
 $("sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") closeSheet(); });
 
 function confirmDelete(d) {
-  const kids = d.kind === "guest" ? state.docs.filter(x => x.kind === "reply" && x.replyTo === d.id).map(x => x.id) : [];
-  const msg = kids.length ? `이 메시지와 달린 답장 ${kids.length}개가 모두 삭제돼요. 되돌릴 수 없어요.` : "이 메시지를 삭제할까요? 되돌릴 수 없어요.";
+  const kids = []; // 원본을 지워도 달린 답장은 남겨 둠 (인용 부분은 '삭제된 메시지'로 표시)
+  const msg = "이 메시지를 삭제할까요? 되돌릴 수 없어요.";
   sheet(msg, [["삭제", async () => {
     try { await api.remove(d.id, kids, !!d.secret); if (state.mode?.id === d.id) endMode(); toast("삭제했어요"); }
     catch (e) { console.error(e); toast("삭제하지 못했어요"); }
