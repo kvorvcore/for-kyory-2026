@@ -141,6 +141,11 @@
   .menu-wrap.show{display:flex}
   .menu-wrap .bubble{pointer-events:none;box-shadow:0 6px 24px rgba(0,0,0,.12)}
   .menu-wrap .bubble::after{background:transparent}
+  .sec-tag{display:inline-flex;align-items:center;gap:3px;color:var(--blue);font-weight:600}
+  .sec-tag svg{width:11px;height:11px}
+  .bubble.sec::after{content:"";position:absolute;top:-5px;left:-5px;width:20px;height:20px;border-radius:50%;
+    background:#FCE8A4 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237A4A1E' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='10' rx='2.5'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") center/12px no-repeat;
+    box-shadow:0 0 0 2px var(--bg)}
   .bubble.locked{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none}
   .bubble.locked .fake{filter:blur(6px);opacity:.85}
   .bubble.locked .lock-tag{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:600}
@@ -551,9 +556,13 @@ function guestRow(d, last = true) {
   row.append(line);
   const rx = reactsEl(d); if (rx) row.append(rx);
   const mine = state.me && d.uid === state.me.uid && !state.me.owner;
-  const sec = d.secret && !d.locked ? "비밀 · " : "";
-  if (last) row.append(el("div", "meta", sec + (d.name || "익명") + (mine ? " (나)" : "") + (d.editedAt ? " · 수정됨" : "")));
-  else if (d.editedAt || sec) row.append(el("div", "meta", sec + (d.editedAt ? "수정됨" : "").replace(/ · $/, "")));
+  const sec = d.secret && !d.locked;
+  const meta = (txt) => { const m = el("div", "meta");
+    if (sec) { const t = el("span", "sec-tag"); t.innerHTML = LOCK_SVG; t.append("비밀로 보냄"); m.append(t); if (txt) m.append(" · "); }
+    m.append(txt); return m; };
+  if (last) row.append(meta((d.name || "익명") + (mine ? " (나)" : "") + (d.editedAt ? " · 수정됨" : "")));
+  else if (d.editedAt || sec) row.append(meta(d.editedAt ? "수정됨" : ""));
+  if (sec) b.classList.add("sec");
   attachPress(b, d);
   return row;
 }
