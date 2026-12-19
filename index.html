@@ -594,8 +594,7 @@ function replyRow(d, last = true) {
   line.append(b);
   row.append(line);
   const rx = reactsEl(d); if (rx) row.append(rx);
-  if (last) row.append(el("div", "meta", CONFIG.profileName + (d.editedAt ? " · 수정됨" : "")));
-  else if (d.editedAt) row.append(el("div", "meta", "수정됨"));
+  if (last) row.append(el("div", "meta", CONFIG.profileName)); // 주인 메시지는 수정해도 '수정됨'을 표시하지 않음
   attachPress(b, d);
   return row;
 }
